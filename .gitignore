@@ -444,3 +444,12 @@ _docker/*.zip
 .env.local
 .env.*.local
 !*.example
+
+# Docker volume mounts, wherever compose was invoked from.
+#
+# `VOLUME_BASE_PATH` is relative, so the directory lands next to whichever compose file was used -
+# which is `_docker/volumes` when started from there and `volumes/` when started from the module
+# root. Only the first was ignored, so the second was landing in the working tree, and in one
+# module it had been committed: 19 MB of a live Postgres data directory, plus the DataProtection
+# key ring.
+[Vv]olumes/

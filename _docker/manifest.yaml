@@ -8,7 +8,7 @@
 # via any medium, is strictly prohibited except as expressly permitted
 # under that license.
 
-packageId: ontology-service
+packageId: core-ontology
 version: 1.0.0
 name: Ontology Service
 description: "Gaeco Ontology Service - Manages and provides ontologies in the Gaeco ecosystem."
@@ -16,8 +16,8 @@ dockerComposeFile: "docker-compose.yml"
 envSchemaFile: ".env.schema.yaml"
 iconFile: "icon.svg"
 readmeFile: "README.md"
-documentationUrl: "https://dev.azure.com/ekkodale/gaeco/_wiki/wikis/OntologyService%20Wiki?wikiVersion=GBdev&pagePath=/developer"
-repositoryUrl: "https://dev.azure.com/ekkodale/gaeco/_git/OntologyService"
+documentationUrl: "https://github.com/gaeco-ekkodale/Ontology-Service/tree/main/docs"
+repositoryUrl: "https://github.com/gaeco-ekkodale/Ontology-Service"
 isPrivate: true
 tags:
   - gaeco

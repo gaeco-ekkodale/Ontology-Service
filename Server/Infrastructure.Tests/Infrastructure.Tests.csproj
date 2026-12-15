@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<!-- xUnit v3 test projects are self-hosting executables. -->
+		<OutputType>Exe</OutputType>
+		<!-- Run through VSTest (xunit.runner.visualstudio) so `dotnet test` with trx logger and coverlet
+		     keeps working; the .NET 10 SDK refuses VSTest for Microsoft.Testing.Platform apps. -->
+		<IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="coverlet.collector" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" />
+		<PackageReference Include="NSubstitute" />
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="xunit.runner.visualstudio" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+		<PackageReference Include="Shouldly" />
+		<PackageReference Include="Bogus" />
+		<PackageReference Include="Testcontainers.PostgreSql" />
+		<PackageReference Include="Testcontainers.Kafka" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+		<!-- The publication runs in the API; its tests need the repositories on PostgreSQL. -->
+		<ProjectReference Include="..\Api\Api.csproj" />
+		<!-- The end-to-end tests run the real producer against the real consumer package. -->
+		<ProjectReference Include="..\..\Packages\Projection\Projection.csproj" />
+	</ItemGroup>
+</Project>

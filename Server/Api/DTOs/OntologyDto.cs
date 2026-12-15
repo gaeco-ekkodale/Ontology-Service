@@ -8,9 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using OntologyService.Domain.Models;
+namespace Gaeco.Ontology.Api.DTOs;
 
-namespace OntologyService.Api.DTOs;
+// Inside the namespace: otherwise the namespace Gaeco.Ontology hides the type Ontology.
+using Gaeco.Ontology.Domain.Models;
 
 /// <summary>
 /// Represents the metadata of an uploaded ontology returned to API clients.
@@ -44,6 +45,27 @@ public class OntologyDto
     /// <summary>The timestamp when the ontology file was last replaced.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>The classes the ontology declares; null while not counted yet.</summary>
+    public int? ClassCount { get; set; }
+
+    /// <summary>The predicates the ontology declares; null while not counted yet.</summary>
+    public int? PredicateCount { get; set; }
+
+    /// <summary>The relations between classes the ontology declares; null while not counted yet.</summary>
+    public int? RelationCount { get; set; }
+
+    /// <summary>The IRI the file declares the ontology under (<c>owl:Ontology</c>); null when it declares none or is not read yet.</summary>
+    public string? Iri { get; set; }
+
+    /// <summary>Who the ontology belongs to: the ID of the package that brought it, or <c>admin</c>.</summary>
+    public string Owner { get; set; } = OntologyOwner.Admin;
+
+    /// <summary>The package the ontology was archived from; null while it is not archived.</summary>
+    public string? ArchivedFrom { get; set; }
+
+    /// <summary>When the ontology was archived; null while it is not archived.</summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
+
     /// <summary>
     /// Creates an <see cref="OntologyDto"/> from an <see cref="Ontology"/> domain entity.
     /// </summary>
@@ -59,6 +81,13 @@ public class OntologyDto
         Size = ontology.Size,
         Etag = ontology.Etag,
         CreatedAt = ontology.CreatedAt,
-        UpdatedAt = ontology.UpdatedAt
+        UpdatedAt = ontology.UpdatedAt,
+        ClassCount = ontology.ClassCount,
+        PredicateCount = ontology.PredicateCount,
+        RelationCount = ontology.RelationCount,
+        Iri = string.IsNullOrEmpty(ontology.Iri) ? null : ontology.Iri,
+        Owner = ontology.Owner,
+        ArchivedFrom = ontology.ArchivedFrom,
+        ArchivedAt = ontology.ArchivedAt,
     };
 }

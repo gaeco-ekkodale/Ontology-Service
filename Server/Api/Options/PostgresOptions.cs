@@ -24,7 +24,7 @@ public class PostgresOptions
     /// Gets or sets the database server host.
     /// Defaults to 'localhost'.
     /// </summary>
-    [RegularExpression(@"^(localhost|[a-zA-Z0-9.-]+)$", ErrorMessage = "Value for {0} must be a valid host.")]
+    [RegularExpression(@"^(localhost|[a-zA-Z0-9._-]+)$", ErrorMessage = "Value for {0} must be a valid host.")]
     public string Host { get; set; } = "localhost";
 
     /// <summary>

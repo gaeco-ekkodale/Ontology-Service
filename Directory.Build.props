@@ -1,0 +1,10 @@
+<Project>
+  <!-- Folder and naming schema: the .csproj is named like its folder; assembly, root namespace and NuGet ID
+       are Gaeco.<Module>.<Folder>, e.g. Server/Api/Api.csproj -> Gaeco.Ontology.Api. -->
+  <PropertyGroup>
+    <Module Condition="'$(Module)' == ''">Ontology</Module>
+    <AssemblyName>Gaeco.$(Module).$(MSBuildProjectName)</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+    <PackageId>$(AssemblyName)</PackageId>
+  </PropertyGroup>
+</Project>

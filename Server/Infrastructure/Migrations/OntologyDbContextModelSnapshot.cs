@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using OntologyService.Infrastructure;
+using Gaeco.Ontology.Infrastructure;
 
 #nullable disable
 
-namespace OntologyService.Infrastructure.Migrations
+namespace Gaeco.Ontology.Infrastructure.Migrations
 {
     [DbContext(typeof(OntologyDbContext))]
     partial class OntologyDbContextModelSnapshot : ModelSnapshot
@@ -17,23 +17,36 @@ namespace OntologyService.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.3")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("OntologyService.Domain.Models.Ontology", b =>
+            modelBuilder.Entity("Gaeco.Ontology.Domain.Models.Ontology", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<string>("ArchivedFrom")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("archived_from");
+
                     b.Property<string>("Bucket")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("bucket");
+
+                    b.Property<int?>("ClassCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_count");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
@@ -63,6 +76,11 @@ namespace OntologyService.Infrastructure.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("format");
 
+                    b.Property<string>("Iri")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("iri");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(260)
@@ -75,6 +93,20 @@ namespace OntologyService.Infrastructure.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("object_key");
 
+                    b.Property<string>("Owner")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner");
+
+                    b.Property<int?>("PredicateCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("predicate_count");
+
+                    b.Property<int?>("RelationCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("relation_count");
+
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
                         .HasColumnName("size");
@@ -85,49 +117,56 @@ namespace OntologyService.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Iri")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ontology_iri")
+                        .HasFilter("iri <> ''");
+
                     b.ToTable("ontology");
                 });
 
-            modelBuilder.Entity("OntologyService.Domain.Models.OutboxEvent", b =>
+            modelBuilder.Entity("Gaeco.Ontology.Domain.Models.OntologyPublication", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<Guid>("OntologyId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
-                        .HasColumnName("id");
+                        .HasColumnName("ontology_id");
 
-                    b.Property<string>("AggregateId")
+                    b.Property<string>("Hash")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("aggregate_id");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
 
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("event_type");
+                    b.Property<string>("ObjectKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("object_key");
 
-                    b.Property<DateTimeOffset>("OccurredOn")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_on");
+                    b.HasKey("OntologyId");
 
-                    b.Property<string>("Payload")
-                        .HasColumnType("text")
-                        .HasColumnName("payload");
+                    b.ToTable("ontology_publication");
+                });
 
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("retry_count");
-
+            modelBuilder.Entity("Gaeco.Ontology.Domain.Models.TopicPosition", b =>
+                {
                     b.Property<string>("Topic")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(249)
+                        .HasColumnType("character varying(249)")
                         .HasColumnName("topic");
 
-                    b.HasKey("Id");
+                    b.Property<long>("NextOffset")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_offset");
 
-                    b.ToTable("outbox_event");
+                    b.Property<string>("TopicId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("topic_id");
+
+                    b.HasKey("Topic");
+
+                    b.ToTable("topic_position");
                 });
 #pragma warning restore 612, 618
         }

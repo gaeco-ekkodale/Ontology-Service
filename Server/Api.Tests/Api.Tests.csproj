@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<!-- xUnit v3 test projects are self-hosting executables. -->
+		<OutputType>Exe</OutputType>
+		<!-- Run through VSTest (xunit.runner.visualstudio) so `dotnet test` with trx logger and coverlet
+		     keeps working; the .NET 10 SDK refuses VSTest for Microsoft.Testing.Platform apps. -->
+		<IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="coverlet.collector" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" />
+		<PackageReference Include="FastEndpoints.Testing" />
+		<PackageReference Include="NSubstitute" />
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="xunit.runner.visualstudio" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+		<PackageReference Include="Testcontainers.Kafka" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Api\Api.csproj" />
+	</ItemGroup>
+</Project>

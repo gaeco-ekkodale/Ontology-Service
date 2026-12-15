@@ -9,10 +9,12 @@
 // under that license.
 
 using Microsoft.EntityFrameworkCore;
-using OntologyService.Domain.Models;
-using OntologyService.Infrastructure.Repositories;
+using Gaeco.Ontology.Infrastructure.Repositories;
 
-namespace OntologyService.Infrastructure.Tests.Repositories;
+namespace Gaeco.Ontology.Infrastructure.Tests.Repositories;
+
+// Inside the namespace: otherwise the namespace Gaeco.Ontology hides the type Ontology.
+using Gaeco.Ontology.Domain.Models;
 
 public class OntologyMetadataRepositoryTests : IDisposable
 {
@@ -63,9 +65,9 @@ public class OntologyMetadataRepositoryTests : IDisposable
         _repo.Add(ontology1);
         _repo.Add(ontology2);
         _repo.Add(ontology3);
-        await _repo.SaveChangesAsync();
+        await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var result = await _repo.GetAllAsync();
+        var result = await _repo.GetAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(3, result.Count);
         Assert.Equal(ontology3.Id, result[0].Id);
@@ -76,7 +78,7 @@ public class OntologyMetadataRepositoryTests : IDisposable
     [Fact]
     public async Task GetAllAsync_WithNoOntologies_ReturnsEmptyList()
     {
-        var result = await _repo.GetAllAsync();
+        var result = await _repo.GetAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(result);
     }
@@ -89,9 +91,9 @@ public class OntologyMetadataRepositoryTests : IDisposable
             "ontology", "ttl/id.ttl", "etag1", 100, DateTimeOffset.UtcNow);
 
         _repo.Add(ontology);
-        await _repo.SaveChangesAsync();
+        await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var result = await _repo.GetByIdAsync(id);
+        var result = await _repo.GetByIdAsync(id, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equal(id, result!.Id);
@@ -101,7 +103,7 @@ public class OntologyMetadataRepositoryTests : IDisposable
     [Fact]
     public async Task GetByIdAsync_WithNonExistentId_ReturnsNull()
     {
-        var result = await _repo.GetByIdAsync(Guid.NewGuid());
+        var result = await _repo.GetByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         Assert.Null(result);
     }
@@ -135,11 +137,11 @@ public class OntologyMetadataRepositoryTests : IDisposable
             "ontology", "ttl/id.ttl", "etag1", 100, DateTimeOffset.UtcNow);
 
         _repo.Add(ontology);
-        var changes = await _repo.SaveChangesAsync();
+        var changes = await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, changes);
 
-        var result = await _repo.GetByIdAsync(id);
+        var result = await _repo.GetByIdAsync(id, TestContext.Current.CancellationToken);
         Assert.NotNull(result);
     }
 
@@ -151,21 +153,21 @@ public class OntologyMetadataRepositoryTests : IDisposable
             "ontology", "ttl/id.ttl", "etag1", 100, DateTimeOffset.UtcNow);
 
         _repo.Add(ontology);
-        await _repo.SaveChangesAsync();
+        await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         _repo.Remove(ontology);
-        var changes = await _repo.SaveChangesAsync();
+        var changes = await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, changes);
 
-        var result = await _repo.GetByIdAsync(id);
+        var result = await _repo.GetByIdAsync(id, TestContext.Current.CancellationToken);
         Assert.Null(result);
     }
 
     [Fact]
     public async Task SaveChangesAsync_WithNoChanges_ReturnsZero()
     {
-        var changes = await _repo.SaveChangesAsync();
+        var changes = await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, changes);
     }
@@ -193,16 +195,16 @@ public class OntologyMetadataRepositoryTests : IDisposable
             "ontology", "ttl/original.ttl", "etag1", 100, DateTimeOffset.UtcNow);
 
         _repo.Add(originalOntology);
-        await _repo.SaveChangesAsync();
+        await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var retrieved = await _repo.GetByIdAsync(id);
+        var retrieved = await _repo.GetByIdAsync(id, TestContext.Current.CancellationToken);
         var newTime = DateTimeOffset.UtcNow.AddMinutes(1);
         retrieved!.ReplaceFile("newname", "newname.rdf", "rdf", "application/rdf+xml",
             "rdf/newname.rdf", "etag2", 200, newTime);
 
-        await _repo.SaveChangesAsync();
+        await _repo.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var updated = await _repo.GetByIdAsync(id);
+        var updated = await _repo.GetByIdAsync(id, TestContext.Current.CancellationToken);
         Assert.Equal("newname", updated!.Name);
         Assert.Equal("newname.rdf", updated.FileName);
         Assert.Equal("rdf", updated.Format);

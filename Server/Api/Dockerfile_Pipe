@@ -1,11 +1,21 @@
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS build
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS build
 
 WORKDIR /app
 
 COPY out/Api .
 
-ENV ASPNETCORE_URLS http://*:80
+ENV ASPNETCORE_URLS=http://*:80
+# Memory before throughput, however the image is started (see
+# docs/developer/06-memory.md): one GC heap instead of one per core,
+# compacting sooner, a GC heap limit of 512 MB as a safety net (an upload takes well below 100 MB),
+# no instrumented code for profile-guided optimization, and two malloc arenas instead of eight
+# per core for the native threads (librdkafka, Npgsql).
+ENV DOTNET_gcServer=0 \
+    DOTNET_GCConserveMemory=5 \
+    DOTNET_GCHeapHardLimit=0x20000000 \
+    DOTNET_TieredPGO=0 \
+    MALLOC_ARENA_MAX=2
 EXPOSE 80
 
-ENTRYPOINT ["dotnet", "OntologyService.Api.dll"]
+ENTRYPOINT ["dotnet", "Gaeco.Ontology.Api.dll"]
 

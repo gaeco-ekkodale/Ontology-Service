@@ -11,11 +11,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace OntologyService.Domain.Models;
+namespace Gaeco.Ontology.Domain.Models;
 
 /// <summary>
 /// Represents the metadata of an uploaded ontology. The ontology file itself is stored in
-/// object storage (MinIO); this entity holds the relational metadata persisted in Postgres.
+/// object storage (S3); this entity holds the relational metadata persisted in Postgres, including
+/// where the last event of the ontology was delivered (used to detect a topic that lost it).
 /// </summary>
 [Table("ontology")]
 public class Ontology
@@ -104,6 +105,41 @@ public class Ontology
     [Column("updated_at")]
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>The classes the file declares, read on upload; null until <see cref="Declares"/>.</summary>
+    [Column("class_count")]
+    public int? ClassCount { get; private set; }
+
+    /// <summary>The predicates the file declares; null as <see cref="ClassCount"/>.</summary>
+    [Column("predicate_count")]
+    public int? PredicateCount { get; private set; }
+
+    /// <summary>The relations between classes the file declares; null as <see cref="ClassCount"/>.</summary>
+    [Column("relation_count")]
+    public int? RelationCount { get; private set; }
+
+    /// <summary>
+    /// The IRI the file declares the ontology under (<c>owl:Ontology</c>); empty when it declares
+    /// none, null as <see cref="ClassCount"/>.
+    /// </summary>
+    [MaxLength(2048)]
+    [Column("iri")]
+    public string? Iri { get; private set; }
+
+    /// <summary>Who the ontology belongs to: a package ID or <see cref="OntologyOwner.Admin"/>.</summary>
+    [Required]
+    [MaxLength(OntologyOwner.MaxLength)]
+    [Column("owner")]
+    public string Owner { get; private set; } = OntologyOwner.Admin;
+
+    /// <summary>The package the ontology was archived from; null while it is not archived.</summary>
+    [MaxLength(OntologyOwner.MaxLength)]
+    [Column("archived_from")]
+    public string? ArchivedFrom { get; private set; }
+
+    /// <summary>When the ontology was archived; null while it is not archived.</summary>
+    [Column("archived_at")]
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="Ontology"/> class.
     /// </summary>
@@ -158,11 +194,42 @@ public class Ontology
         UpdatedAt = updatedAt;
     }
 
+    /// <summary>Records what the stored file declares.</summary>
+    /// <param name="classes">The classes.</param>
+    /// <param name="predicates">The predicates.</param>
+    /// <param name="relations">The relations between classes.</param>
+    /// <param name="iri">The IRI of the ontology; null or empty when the file declares none.</param>
+    public void Declares(int classes, int predicates, int relations, string? iri)
+    {
+        ClassCount = classes;
+        PredicateCount = predicates;
+        RelationCount = relations;
+        Iri = iri ?? string.Empty;
+    }
+
+    /// <summary>Makes <paramref name="owner"/> the owner of the ontology; it is no longer archived.</summary>
+    /// <param name="owner">A package ID or <see cref="OntologyOwner.Admin"/>.</param>
+    public void OwnedBy(string owner)
+    {
+        Owner = owner;
+        ArchivedFrom = null;
+        ArchivedAt = null;
+    }
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="Ontology"/> class.
+    /// Hands the ontology of a package to the admin and notes where it came from. An ontology the
+    /// admin owns already stays as it is.
     /// </summary>
-    /// <remarks>
-    /// This constructor is required by Entity Framework Core for materialization.
-    /// </remarks>
+    /// <param name="archivedAt">When it is archived.</param>
+    public void Archive(DateTimeOffset archivedAt)
+    {
+        if (Owner == OntologyOwner.Admin)
+            return;
+        ArchivedFrom = Owner;
+        ArchivedAt = archivedAt;
+        Owner = OntologyOwner.Admin;
+    }
+
+    // For EF Core materialization.
     private Ontology() { }
 }

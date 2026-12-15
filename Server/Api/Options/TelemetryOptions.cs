@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace Ekkodale.TelemetryExtensions;
+namespace Gaeco.Ontology.Api.Telemetry;
 
 /// <summary>
 /// Configuration of the telemetry export, bound from the "OpenTelemetry" configuration section.

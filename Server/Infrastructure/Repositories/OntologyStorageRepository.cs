@@ -8,61 +8,54 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using Minio;
-using Minio.DataModel.Args;
-using Minio.DataModel.Response;
-using Minio.Exceptions;
-using OntologyService.Domain.Repositories;
+using System.Net;
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Amazon.S3.Transfer;
+using Amazon.S3.Util;
+using Gaeco.Ontology.Domain.Models;
+using Gaeco.Ontology.Domain.Repositories;
 
-namespace OntologyService.Infrastructure.Repositories;
+namespace Gaeco.Ontology.Infrastructure.Repositories;
 
 /// <summary>
-/// Implements <see cref="IOntologyStorageRepository"/> for storing ontology files in MinIO object storage.
+/// Implements <see cref="IOntologyStorageRepository"/> for storing ontology files in the S3-compatible object storage.
 /// </summary>
 public class OntologyStorageRepository : IOntologyStorageRepository
 {
-    private readonly IMinioClient _minioClient;
+    private readonly IAmazonS3 _s3Client;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OntologyStorageRepository"/> class.
     /// </summary>
-    /// <param name="minioClient">The MinIO client for interacting with the object storage.</param>
-    public OntologyStorageRepository(IMinioClient minioClient)
+    /// <param name="s3Client">The S3 client for interacting with the object storage.</param>
+    public OntologyStorageRepository(IAmazonS3 s3Client)
     {
-        _minioClient = minioClient;
+        _s3Client = s3Client;
     }
 
     /// <inheritdoc />
-    public async Task<PutObjectResponse> UploadAsync(string bucketName, string objectKey, Stream fileStream, string contentType, long? objectSize = null)
+    public async Task<StoredObject> UploadAsync(string bucketName, string objectKey, Stream fileStream, string contentType, long? objectSize = null)
     {
         try
         {
-            bool found = await _minioClient.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucketName));
-            if (!found)
+            await EnsureBucketExistsAsync(bucketName);
+
+            // A seekable stream (ASP.NET Core buffers an uploaded form file) goes up in one streamed PUT.
+            // A non-seekable one is uploaded in parts, so only one part is in memory at a time.
+            var etag = fileStream.CanSeek
+                ? await PutAsync(bucketName, objectKey, fileStream, contentType)
+                : await UploadInPartsAsync(bucketName, objectKey, fileStream, contentType, objectSize);
+
+            if (string.IsNullOrEmpty(etag))
             {
-                await _minioClient.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucketName));
+                throw new Exception("Fehler beim Hochladen der Datei: ETag is null or empty.");
             }
 
-            var args = new PutObjectArgs()
-                .WithBucket(bucketName)
-                .WithObject(objectKey)
-                .WithStreamData(fileStream)
-                .WithContentType(contentType);
-
-            // Only set object size if explicitly provided (to avoid NotSupportedException on non-seekable streams)
-            if (objectSize.HasValue)
-                args.WithObjectSize(objectSize.Value);
-
-            var response = await _minioClient.PutObjectAsync(args);
-
-            if (string.IsNullOrEmpty(response.ObjectName))
-            {
-                throw new Exception("Fehler beim Hochladen der Datei: ObjectName is null or empty.");
-            }
-
-            return response;
+            return new StoredObject(objectKey, etag.Trim('"'));
         }
-        catch (MinioException e)
+        catch (Exception e) when (e is AmazonServiceException or AmazonClientException)
         {
             throw new Exception($"Fehler beim Hochladen der Datei: {e.Message}", e);
         }
@@ -73,11 +66,14 @@ public class OntologyStorageRepository : IOntologyStorageRepository
     {
         try
         {
-            await _minioClient.RemoveObjectAsync(new RemoveObjectArgs()
-                .WithBucket(bucketName)
-                .WithObject(objectKey));
+            // S3 answers a delete of a missing key with success, so missing objects are ignored.
+            await _s3Client.DeleteObjectAsync(new DeleteObjectRequest
+            {
+                BucketName = bucketName,
+                Key = objectKey
+            });
         }
-        catch (MinioException e)
+        catch (Exception e) when (e is AmazonServiceException or AmazonClientException)
         {
             throw new Exception($"Fehler beim Löschen der Datei: {e.Message}", e);
         }
@@ -88,18 +84,68 @@ public class OntologyStorageRepository : IOntologyStorageRepository
     {
         try
         {
-            var memoryStream = new MemoryStream();
-            await _minioClient.GetObjectAsync(new GetObjectArgs()
-                .WithBucket(bucketName)
-                .WithObject(objectKey)
-                .WithCallbackStream(stream => stream.CopyTo(memoryStream)));
+            var response = await _s3Client.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = bucketName,
+                Key = objectKey
+            });
 
-            memoryStream.Seek(0, SeekOrigin.Begin);
-            return memoryStream;
+            // Streamed straight from the object storage; disposing it releases the HTTP response.
+            return response.ResponseStream;
         }
-        catch (MinioException e)
+        catch (Exception e) when (e is AmazonServiceException or AmazonClientException)
         {
             throw new Exception($"Fehler beim Laden der Datei: {e.Message}", e);
         }
+    }
+
+    private async Task EnsureBucketExistsAsync(string bucketName)
+    {
+        if (await AmazonS3Util.DoesS3BucketExistV2Async(_s3Client, bucketName))
+            return;
+
+        try
+        {
+            await _s3Client.PutBucketAsync(new PutBucketRequest { BucketName = bucketName });
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.Conflict
+            || e.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
+        {
+            // Created concurrently by another request.
+        }
+    }
+
+    private async Task<string> PutAsync(string bucketName, string objectKey, Stream fileStream, string contentType)
+    {
+        var response = await _s3Client.PutObjectAsync(new PutObjectRequest
+        {
+            BucketName = bucketName,
+            Key = objectKey,
+            InputStream = fileStream,
+            ContentType = contentType,
+            // The caller owns the stream (e.g. the uploaded form file).
+            AutoCloseStream = false
+        });
+
+        return response.ETag;
+    }
+
+    private async Task<string> UploadInPartsAsync(string bucketName, string objectKey, Stream fileStream, string contentType, long? objectSize)
+    {
+        var request = new TransferUtilityUploadRequest
+        {
+            BucketName = bucketName,
+            Key = objectKey,
+            InputStream = fileStream,
+            ContentType = contentType,
+            AutoCloseStream = false
+        };
+
+        if (objectSize.HasValue)
+            request.Headers.ContentLength = objectSize.Value;
+
+        using var transferUtility = new TransferUtility(_s3Client);
+        var response = await transferUtility.UploadWithResponseAsync(request);
+        return response.ETag;
     }
 }

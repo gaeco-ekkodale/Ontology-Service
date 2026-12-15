@@ -10,9 +10,9 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using OntologyService.Infrastructure;
+using Gaeco.Ontology.Infrastructure;
 
-namespace OntologyService.Api.Extensions;
+namespace Gaeco.Ontology.Api.Extensions;
 
 /// <summary>
 /// Extensions for data access related operations such as Entity Framework Core, Dapper, or other ORMs.
@@ -31,7 +31,10 @@ public static class DataAccessExtensions
                 $"Port={postgresOptions.Port};" +
                 $"Database={postgresOptions.Database};" +
                 $"Username={postgresOptions.User};" +
-                $"Password={postgresOptions.Password}");
+                $"Password={postgresOptions.Password};" +
+                // The .NET 10 (Ubuntu) runtime image has no libgssapi_krb5; without this Npgsql 10 tries GSS
+                // encryption first and logs an error on every connection.
+                "GSS Encryption Mode=Disable");
         }, ServiceLifetime.Scoped, ServiceLifetime.Scoped);
     }
 }

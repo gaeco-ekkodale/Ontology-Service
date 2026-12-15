@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net8.0 as well, for plugins that run on .NET 8. -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <Version>1.0.0-preview.20</Version>
+    <Authors>ekkodale GmbH</Authors>
+    <Company>ekkodale GmbH</Company>
+    <Description>Kafka contract of the gaeco OntologyService: a compacted topic with the full state of every ontology (classes, class hierarchy, predicates and the relations they allow between classes) under its id, CloudEvents headers and tombstones for deletes, so consumers can use ontologies without an RDF parser.</Description>
+    <PackageTags>gaeco;ontology;kafka;events</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

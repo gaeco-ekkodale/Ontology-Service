@@ -9,10 +9,13 @@
 // under that license.
 
 using Microsoft.EntityFrameworkCore;
-using OntologyService.Domain.Models;
-using OntologyService.Domain.Repositories;
+using Npgsql;
+using Gaeco.Ontology.Domain.Repositories;
 
-namespace OntologyService.Infrastructure.Repositories;
+namespace Gaeco.Ontology.Infrastructure.Repositories;
+
+// Inside the namespace: otherwise the namespace Gaeco.Ontology hides the type Ontology.
+using Gaeco.Ontology.Domain.Models;
 
 /// <summary>
 /// Implements <see cref="IOntologyMetadataRepository"/> using an Entity Framework Core context.
@@ -21,10 +24,6 @@ public class OntologyMetadataRepository : IOntologyMetadataRepository
 {
     private readonly OntologyDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OntologyMetadataRepository"/> class.
-    /// </summary>
-    /// <param name="context">The database context to be used for data operations.</param>
     public OntologyMetadataRepository(OntologyDbContext context)
     {
         _context = context;
@@ -59,5 +58,19 @@ public class OntologyMetadataRepository : IOntologyMetadataRepository
     }
 
     /// <inheritdoc />
-    public Task<int> SaveChangesAsync(CancellationToken ct = default) => _context.SaveChangesAsync(ct);
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            return await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: OntologyDbContext.IriIndex,
+            })
+        {
+            throw new OntologyIriTakenException(ex);
+        }
+    }
 }

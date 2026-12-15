@@ -8,17 +8,17 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using OntologyService.Domain.Models;
+namespace Gaeco.Ontology.Domain.Repositories;
 
-namespace OntologyService.Domain.Repositories;
+// Inside the namespace: otherwise the namespace Gaeco.Ontology hides the type Ontology.
+using Gaeco.Ontology.Domain.Models;
 
 /// <summary>
 /// Represents a repository for managing ontology metadata persisted in Postgres.
 /// </summary>
 /// <remarks>
 /// Changes are staged on the underlying unit of work and only persisted when
-/// <see cref="SaveChangesAsync"/> is called, allowing metadata changes to be committed
-/// atomically together with outbox events.
+/// <see cref="SaveChangesAsync"/> is called.
 /// </remarks>
 public interface IOntologyMetadataRepository
 {
@@ -54,5 +54,6 @@ public interface IOntologyMetadataRepository
     /// </summary>
     /// <param name="ct">A cancellation token to cancel the operation.</param>
     /// <returns>The number of state entries written to the database.</returns>
+    /// <exception cref="OntologyIriTakenException">Another ontology is stored under the IRI of an added or changed one.</exception>
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

@@ -16,9 +16,10 @@ using OpenTelemetry.Trace;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
 using Serilog;
+using Serilog.Extensions.Logging;
 using System.Reflection;
 
-namespace Ekkodale.TelemetryExtensions;
+namespace Gaeco.Ontology.Api.Telemetry;
 
 /// <summary>
 /// Provides extension methods for adding monitoring services to the application.
@@ -71,7 +72,10 @@ public static class TelemetryExtensions
             .WriteTo.File("./logs/log-.txt", rollingInterval: RollingInterval.Day)
             .CreateLogger();
 
-        builder.Logging.AddSerilog(fileLogger);
+        // Added as a plain provider so Logging:LogLevel applies to the file too. AddSerilog would add a
+        // Trace filter for its provider, which wins over the configured levels and writes every SQL
+        // command to the file.
+        builder.Logging.AddProvider(new SerilogLoggerProvider(fileLogger, dispose: true));
     }
 
     private static void ConfigureMetrics(this WebApplicationBuilder builder, Uri otlpCollectorEndpoint, string serviceName)

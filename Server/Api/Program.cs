@@ -8,18 +8,27 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using Ekkodale.TelemetryExtensions;
+using Gaeco.Ontology.Api.Telemetry;
+using FastEndpoints;
+using FastEndpoints.Swagger;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi.Models;
-using Minio;
-using OntologyService.Api.Extensions;
-using OntologyService.Api.Options;
-using OntologyService.Api.Producer;
-using OntologyService.Api.Services;
-using OntologyService.Domain.Repositories;
-using OntologyService.Infrastructure;
-using OntologyService.Infrastructure.Repositories;
+using Amazon.Runtime;
+using Amazon.S3;
+using Microsoft.Extensions.Options;
+using NSwag;
+using Gaeco.Ontology.Api.Authorization;
+using Gaeco.Ontology.Api.Extensions;
+using Gaeco.Ontology.Api.Hubs;
+using Gaeco.Ontology.Api.Options;
+using Gaeco.Ontology.Api.Messaging;
+using Gaeco.Ontology.Api.Services;
+using Gaeco.Ontology.Api.Services.Publishing;
+using Gaeco.Ontology.Domain.Repositories;
+using Gaeco.Ontology.Infrastructure;
+using Gaeco.Ontology.Infrastructure.Repositories;
 using System.Reflection;
 using Throw;
 
@@ -30,17 +39,23 @@ TelemetryOptions? telOpts = configuration.GetSection("OpenTelemetry").Get<Teleme
 telOpts.ThrowIfNull("OpenTelemetry configuration is missing");
 builder.AddMonitoring(telOpts, Assembly.GetExecutingAssembly());
 
+// The service's own client: the audience of its API and its login to Kafka.
 builder.Services.AddOptions<KeycloakOptions>()
     .Bind(builder.Configuration.GetSection(KeycloakOptions.Keycloak))
-    .ValidateDataAnnotations();
+    .PostConfigure(options => options.FallBackToVariables(configuration))
+    .ValidateDataAnnotations()
+    // The broker accepts only logged-in apps: a missing client fails the start, not the first send.
+    .ValidateOnStart();
 
 builder.Services.AddOptions<KafkaOptions>()
     .Bind(builder.Configuration.GetSection(KafkaOptions.SectionName))
-    .ValidateDataAnnotations();
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
-builder.Services.AddOptions<MinioOptions>()
-    .Bind(builder.Configuration.GetSection("Minio"))
-    .ValidateDataAnnotations();
+builder.Services.AddOptions<S3Options>()
+    .Bind(builder.Configuration.GetSection(S3Options.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 builder.Services.AddOptions<PostgresOptions>()
     .Bind(builder.Configuration.GetSection(PostgresOptions.Postgres))
@@ -52,45 +67,81 @@ builder.Services.AddScoped<IOntologyStorageRepository, OntologyStorageRepository
 builder.Services.AddScoped<IOntologyMetadataRepository, OntologyMetadataRepository>();
 builder.Services.AddScoped<OntologyAppService>();
 
-builder.Services.AddControllers();
-
-var minioOpts = configuration.GetSection("Minio").Get<MinioOptions>();
-builder.Services.AddSingleton(sp =>
+builder.Services.AddSingleton<IAmazonS3>(sp =>
 {
-    return new MinioClient()
-        .WithEndpoint(minioOpts.Address)
-        .WithCredentials(
-            minioOpts.AccessKey,
-            minioOpts.SecretKey
-        )
-        .Build();
+    var o = sp.GetRequiredService<IOptions<S3Options>>().Value;
+    return new AmazonS3Client(
+        new BasicAWSCredentials(o.AccessKey, o.SecretKey),
+        new AmazonS3Config
+        {
+            ServiceURL = o.Address,
+            ForcePathStyle = true,
+            AuthenticationRegion = "us-east-1",
+            // AWS SDK v4 sends CRC checksums by default; S3-compatible servers need this off.
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
+        });
 });
 
-builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IKafkaProducer, KafkaProducer>();
-builder.Services.AddHostedService<OutboxProcessorHostedService>();
+builder.Services.AddSingleton<ITopicAdmin, KafkaTopicAdmin>();
+builder.Services.AddSingleton<ITopicReader, KafkaTopicReader>();
+builder.Services.AddScoped<IOntologyPublicationRepository, OntologyPublicationRepository>();
+builder.Services.AddScoped<OntologiesPublisher>();
+builder.Services.AddSingleton<OntologyPublicationSignal>();
+builder.Services.AddSingleton<OntologyTopicCheck>();
+builder.Services.AddHostedService<OntologyPublicationHostedService>();
+// Gives the memory of an upload, a publication or a read back to the system once the service is quiet.
+builder.Services.AddHostedService<IdleMemoryTrimmer>();
 
-builder.Services.AddEndpointsApiExplorer();
+#region Publication progress
+
+// Tells the clients how far the publication is, so that they can show that an upload is still going out.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<OntologyPublicationProgress>();
+builder.Services.AddHostedService<ProgressBroadcastWorker>();
+
+#endregion Publication progress
 
 builder.Services.AddHealthChecks();
 
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo
+// Ontologies of up to 1 GB per file; the form around it needs a little more.
+const long maxOntologyBytes = 1L << 30;
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = maxOntologyBytes + (1L << 20));
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = maxOntologyBytes);
+
+builder.Services.AddFastEndpoints()
+    .SwaggerDocument(o =>
     {
-        Version = "v1",
-        Title = "Ontology API",
-        Description = "An ASP.NET Core Web API for the ontology service",
+        // Every operation is tagged explicitly ("ontology"), as before.
+        o.AutoTagPathSegmentIndex = 0;
+        // Schema names as before (OntologyDto, ProblemDetails); no schemas for route-only requests.
+        o.ShortSchemaNames = true;
+        o.RemoveEmptyRequestSchema = true;
+        o.DocumentSettings = s =>
+        {
+            s.DocumentName = "v1";
+            s.Version = "v1";
+            s.Title = "Ontology API";
+            s.Description = "An ASP.NET Core Web API for the ontology service";
+        };
     });
-    options.EnableAnnotations();
-});
+
+// RFC 9110 problem details bodies (incl. traceId) for 404/400 responses, as the former [ApiController] produced them.
+builder.Services.AddProblemDetails();
 
 #region Authentication
 
-builder.Services.AddKeycloakAuthentication(options =>
-{
-    configuration.GetSection("Keycloak").Bind(options);
-});
+builder.Services.AddKeycloakAuthentication();
+// Was registered implicitly by AddControllers; endpoints require an authenticated user by default.
+builder.Services.AddAuthorization();
+// Changing the data model needs the admin role of the PlatformConfig client (AdminPolicy).
+builder.Services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AdminPolicy.Name, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AdminRequirement()));
 
 #endregion Authentication
 
@@ -120,6 +171,10 @@ else
 }
 
 var app = builder.Build();
+
+var keycloak = app.Services.GetRequiredService<IOptions<KeycloakOptions>>().Value;
+app.Logger.LogInformation("Keycloak client {ClientId}; admins: role {AdminRole} of {AdminClientId}.",
+    keycloak.ClientId, keycloak.AdminRole, keycloak.AdminClientId);
 
 using (var scope = app.Services.CreateScope())
 {
@@ -153,29 +208,9 @@ var fwdOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedProto
 };
-fwdOptions.KnownNetworks.Clear();
+fwdOptions.KnownIPNetworks.Clear();
 fwdOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(fwdOptions);
-
-app.UseSwagger(c =>
-{
-    c.PreSerializeFilters.Add((swagger, httpReq) =>
-    {
-        var scheme = httpReq.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? httpReq.Scheme;
-        var host = httpReq.Headers["X-Forwarded-Host"].FirstOrDefault() ?? httpReq.Host.Value;
-        var basePath = httpReq.Headers["X-Forwarded-Prefix"].FirstOrDefault() ?? httpReq.PathBase.Value ?? string.Empty;
-
-        swagger.Servers = [
-            new OpenApiServer { Url = $"{scheme}://{host}{basePath}" }
-        ];
-    });
-});
-
-app.UseSwaggerUI(options =>
-{
-    options.SwaggerEndpoint("v1/swagger.json", "v1");
-    options.RoutePrefix = "swagger";
-});
 
 app.UseRouting();
 
@@ -184,7 +219,32 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.UseFastEndpoints();
+
+// Swagger UI at /swagger, document at /swagger/v1/swagger.json (as before with Swashbuckle).
+app.UseSwaggerGen(c =>
+{
+    // PlatformConfig generates its API client from this document (openapi-typescript-codegen).
+    c.Path = "/swagger/{documentName}/swagger.json";
+    c.PostProcess = (document, httpReq) =>
+    {
+        var scheme = httpReq.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? httpReq.Scheme;
+        var host = httpReq.Headers["X-Forwarded-Host"].FirstOrDefault() ?? httpReq.Host.Value;
+        var basePath = httpReq.Headers["X-Forwarded-Prefix"].FirstOrDefault() ?? httpReq.PathBase.Value ?? string.Empty;
+
+        document.Servers.Clear();
+        document.Servers.Add(new OpenApiServer { Url = $"{scheme}://{host}{basePath}" });
+    };
+});
+
 app.MapHealthChecks("/health");
 
+// Unauthenticated by design, see ProgressHub.
+app.MapHub<ProgressHub>("/hubs/progress");
+
 await app.RunAsync();
+
+/// <summary>
+/// The application entry point; public so the endpoint tests can host it (FastEndpoints.Testing).
+/// </summary>
+public partial class Program;

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- The raw SQL interpolates only table names from the EF model; every value is a parameter. -->
+    <NoWarn>$(NoWarn);EF1002</NoWarn>
+
+    <IsPackable>true</IsPackable>
+    <Version>1.0.0-preview.34</Version>
+    <Authors>ekkodale GmbH</Authors>
+    <Company>ekkodale GmbH</Company>
+    <Description>Keeps a projection of the gaeco ontologies (Gaeco.Ontology.Contracts) - classes, class hierarchy, predicates and the relations they allow - in the consuming service's own PostgreSQL database with EF Core: read_committed, read position and topic id stored with the data, set-based writes, a rebuild that reports only net changes, and hooks for service-specific reactions.</Description>
+    <PackageTags>gaeco;ontology;kafka;events;projection;efcore;postgresql</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gaeco.Ontology.Projection.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- At the EF version of the repo, not the older one Npgsql asks for: a consumer that also references
+         EF Core Design compiles against it and must load the same version at run time. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Confluent.Kafka" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Packed as a dependency on the Gaeco.Ontology.Contracts package of the same version. -->
+    <ProjectReference Include="..\Contracts\Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

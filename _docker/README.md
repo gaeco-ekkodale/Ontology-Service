@@ -1,7 +1,12 @@
-# Ontology Service
+# Ontologies
 
-Der Ontology Service ist verantwortlich für die Verwaltung und Bereitstellung von Ontologien im Gaeco-Ökosystem. Er stellt eine API zur Verfügung, über die Ontologien abgerufen und aktualisiert werden können. Ontologien werden in MinIO gespeichert und über Kafka-Events an andere Dienste kommuniziert.
+Stores the ontologies, which say how classifications may be connected. Only relations an ontology
+allows can be created in gaeco. Every module reads them from the events the service publishes.
 
-## Enthaltene Dienste
+- **ontology-server**: the API, reached through Traefik at `ONTOLOGY_SERVER_HOSTNAME`.
+- **ontology-postgres**: PostgreSQL for the ontology metadata, the publishing state and the Kafka read positions.
 
-- **Ontology Server** (`ontology-server`) – .NET Backend, erreichbar über Traefik unter `ONTOLOGY_SERVER_HOSTNAME`
+The ontology files are kept in the S3 storage at `S3_ADDRESS`. There is no UI of its own: admins
+upload ontologies on the data model page of PlatformConfig, apps through their package.
+
+User guide and developer docs: `docs/` in the repository.

@@ -9,10 +9,11 @@
 // under that license.
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using OntologyService.Api.Options;
+using Gaeco.Ontology.Api.Options;
 
-namespace OntologyService.Api.Extensions;
+namespace Gaeco.Ontology.Api.Extensions;
 
 /// <summary>
 /// Provides extension methods for IServiceCollection with topic: Authentication and Authorization
@@ -20,35 +21,31 @@ namespace OntologyService.Api.Extensions;
 public static class AuthExtensions
 {
     /// <summary>
-    /// Add authentication with keycloak to the service collection.
+    /// Bearer tokens of the realm for this service: issuer, signature, lifetime, and the service's client
+    /// (<see cref="KeycloakOptions.ClientId"/>) in <c>aud</c>. Configured from the registered
+    /// <see cref="KeycloakOptions"/>.
     /// </summary>
     /// <param name="services">The service collection to which the services are added.</param>
-    /// <param name="keycloakSettings">The keycloak settings to use for the authentication.</param>
-    public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services, KeycloakOptions keycloakSettings)
+    public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services)
     {
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer(cfg =>
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<KeycloakOptions>>((jwt, keycloak) =>
+            {
+                jwt.RequireHttpsMetadata = false;
+                jwt.IncludeErrorDetails = true;
+                jwt.Authority = keycloak.Value.RealmUrl;
+                jwt.TokenValidationParameters = new TokenValidationParameters
                 {
-                    cfg.RequireHttpsMetadata = false;
-                    cfg.IncludeErrorDetails = true;
-                    cfg.Authority = keycloakSettings.RealmUrl;
-                    cfg.TokenValidationParameters = new TokenValidationParameters()
-                    {
-                        ValidateAudience = false,
-                        ValidateIssuerSigningKey = true,
-                        ValidateIssuer = true,
-                        ValidIssuer = keycloakSettings.RealmUrl,
-                        ValidateLifetime = true,
-                    };
-                });
+                    ValidateAudience = true,
+                    ValidAudience = keycloak.Value.ClientId,
+                    ValidateIssuerSigningKey = true,
+                    ValidateIssuer = true,
+                    ValidIssuer = keycloak.Value.RealmUrl,
+                    ValidateLifetime = true,
+                };
+            });
 
         return services;
-    }
-
-    public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services, Action<KeycloakOptions> configureOptions)
-    {
-        var keycloakOptions = new KeycloakOptions();
-        configureOptions(keycloakOptions);
-        return services.AddKeycloakAuthentication(keycloakOptions);
     }
 }

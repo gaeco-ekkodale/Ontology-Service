@@ -9,9 +9,11 @@
 // under that license.
 
 using Microsoft.EntityFrameworkCore;
-using OntologyService.Domain.Models;
 
-namespace OntologyService.Infrastructure;
+namespace Gaeco.Ontology.Infrastructure;
+
+// Inside the namespace: otherwise the namespace Gaeco.Ontology hides the type Ontology.
+using Gaeco.Ontology.Domain.Models;
 
 /// <summary>
 /// Represents the database context for the ontology service, providing access to the underlying database
@@ -19,20 +21,20 @@ namespace OntologyService.Infrastructure;
 /// </summary>
 public class OntologyDbContext : DbContext
 {
-    /// <summary>
-    /// Gets or sets the <see cref="DbSet{TEntity}"/> for the <see cref="OutboxEvent"/> entities.
-    /// </summary>
-    public DbSet<OutboxEvent> OutboxEvents { get; set; }
+    /// <summary>The unique index on <see cref="Ontology.Iri"/>; an empty IRI (a file that declares none) is left out.</summary>
+    public const string IriIndex = "IX_ontology_iri";
 
     /// <summary>
     /// Gets or sets the <see cref="DbSet{TEntity}"/> for the <see cref="Ontology"/> metadata entities.
     /// </summary>
     public DbSet<Ontology> Ontologies { get; set; }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OntologyDbContext"/> class.
-    /// </summary>
-    /// <param name="options">The options to be used by the DbContext.</param>
+    /// <summary>Gets the publication state, one row per ontology on the topic.</summary>
+    public DbSet<OntologyPublication> OntologyPublications => Set<OntologyPublication>();
+
+    /// <summary>Gets what the publication knows of the topics it writes.</summary>
+    public DbSet<TopicPosition> TopicPositions => Set<TopicPosition>();
+
     public OntologyDbContext(DbContextOptions<OntologyDbContext> options) : base(options)
     {
     }
@@ -40,21 +42,14 @@ public class OntologyDbContext : DbContext
     /// <summary>
     /// Configures the model that was discovered by convention from the entity types.
     /// </summary>
-    /// <remarks>
-    /// This method is used to define the entity relationships, constraints, and other model configurations
-    /// using the Fluent API. Specifically, it configures the primary key for the <see cref="OutboxEvent"/>
-    /// and sets the column type for its Payload property.
-    /// </remarks>
     /// <param name="modelBuilder">The builder being used to construct the model for this context.</param>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<OutboxEvent>().HasKey(x => x.Id);
-        modelBuilder.Entity<OutboxEvent>()
-            .Property(p => p.Payload)
-            .HasColumnType("text")
-            .IsRequired(false);
-
         modelBuilder.Entity<Ontology>().HasKey(x => x.Id);
+        modelBuilder.Entity<Ontology>().HasIndex(x => x.Iri)
+            .IsUnique()
+            .HasFilter("iri <> ''")
+            .HasDatabaseName(IriIndex);
 
         base.OnModelCreating(modelBuilder);
     }
