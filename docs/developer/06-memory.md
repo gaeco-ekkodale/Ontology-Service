@@ -5,7 +5,7 @@ only), one message at a time when reading back, librdkafka limited to 4 MB fetch
 (`KafkaOptions.LimitBuffers`). `IdleMemoryTrimmer` checks every 10 s; after at least 32 MB of work,
 once less than 8 MB came in the last 10 s, it runs a compacting collection and `malloc_trim`.
 
-The runtime settings are environment variables in `Server/Api/Dockerfile` and `Dockerfile_Pipe`:
+The runtime settings are environment variables in `Server/Api/Dockerfile` (the CI image sets the same):
 
 | Setting | Why |
 | --- | --- |

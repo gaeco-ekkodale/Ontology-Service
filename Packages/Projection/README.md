@@ -9,8 +9,9 @@ in the core-event-router repository); nothing in it is needed to read the topic 
 
 ## Installation
 
-The package is not on a public NuGet feed (source mapping
-`Gaeco.*`). Credentials never go into `nuget.config`. It targets .NET 10, EF Core 10
+The package is published to GitHub Packages (gaeco-ekkodale,
+`https://nuget.pkg.github.com/gaeco-ekkodale/index.json`, source mapping `Gaeco.*`); restoring needs a
+GitHub token with `read:packages`. Credentials never go into a committed `nuget.config`. It targets .NET 10, EF Core 10
 and PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) and brings `Gaeco.Ontology.Contracts` along.
 
 ```xml

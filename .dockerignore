@@ -1,5 +1,5 @@
 # Server/Api/Dockerfile builds from the repository root: keep host build output and local data out
-# of the context. The root out/ folder stays in - Dockerfile_Pipe copies the published app from there.
+# of the context. The root out/ folder stays in: the CI image copies the published app from there.
 **/.git
 **/.vs
 **/.vscode

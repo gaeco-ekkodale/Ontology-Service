@@ -9,8 +9,8 @@
 # under that license.
 
 # Local development: published host ports, http/localhost URLs and build-from-source.
-# `docker compose up` merges this file with docker-compose.yml, and the job package of
-# tools-app-registry merges both into the packaged -local variant. The package keeps the
+# `docker compose up` merges this file with docker-compose.yml, and the package build
+# merges both into the packaged -local variant. The package keeps the
 # build: sections; harmless, because the orchestrator pulls the image first and only falls
 # back to build (which then no-ops on the missing context) if the pull fails.
 name: ontology
@@ -25,8 +25,6 @@ services:
       # Repository root, so Directory.Packages.props and global.json are part of the context.
       context: ..
       dockerfile: Server/Api/Dockerfile
-      secrets:
-        - nugetconfig
     restart: "no"
     ports:
       - "127.0.0.1:5023:80"
@@ -35,7 +33,3 @@ services:
       Keycloak__ServerUrl: ${KEYCLOAK_URL}
       AllowedCorsOrigins__ServerUrl: http://localhost:5000
       Keycloak__Authority: http://${KEYCLOAK_SERVER_HOSTNAME}/realms/${KEYCLOAK_REALM}
-
-secrets:
-  nugetconfig:
-    file: ../../_docker/docker-compose-files/nuget.config

@@ -24,8 +24,7 @@ COPY ["Server/Domain/Domain.csproj", "Server/Domain/"]
 COPY ["Packages/Contracts/Contracts.csproj", "Packages/Contracts/"]
 COPY ["Server/Infrastructure/Infrastructure.csproj", "Server/Infrastructure/"]
 
-RUN --mount=type=secret,id=nugetconfig \
-    dotnet restore "Server/Api/Api.csproj" --configfile /run/secrets/nugetconfig
+RUN dotnet restore "Server/Api/Api.csproj"
 
 COPY Server/ Server/
 COPY Packages/ Packages/

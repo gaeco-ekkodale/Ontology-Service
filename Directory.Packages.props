@@ -53,7 +53,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Build (Nuke)">
-    <!-- Shared build of the gaeco repos; brings NUKE and the patched transitive versions. -->
+    <!-- CI build (build/, not part of the public repository); brings NUKE and the patched transitive versions. -->
     <PackageVersion Include="Gaeco.Pipelines.Build" Version="1.*" />
   </ItemGroup>
 

@@ -6,7 +6,7 @@
   <em>Manages the gaeco ontology (RDF/OWL/Turtle) that defines which relationships between classifications are allowed.</em>
 
   [![License](https://img.shields.io/badge/license-fair--code-blue.svg)](LICENSE.md)
-  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/core-ontology)](../../releases)
+  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/Ontology-Service)](../../releases)
 
   [gaeco-ekkodale Organization](https://github.com/gaeco-ekkodale) · [All Repos](https://github.com/orgs/gaeco-ekkodale/repositories)
 </div>
@@ -44,8 +44,7 @@ cp .env.example .env
 docker compose up -d --build     # docker-compose.yml + docker-compose.override.yml
 ```
 
-The image restores the `Gaeco.*` packages with the build secret `nugetconfig`
-(`../../_docker/docker-compose-files/nuget.config`). Ports on `127.0.0.1`: API `5023`
+The image restores from nuget.org alone, without feed credentials. Ports on `127.0.0.1`: API `5023`
 (Swagger at `/swagger`), PostgreSQL `5025`.
 
 ```bash
